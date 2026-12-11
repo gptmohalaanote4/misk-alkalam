@@ -115,6 +115,13 @@ export function plain(text) {
     .trim();
 }
 
+/**
+ * يُزيل التشكيل والتطويل وحدهما ويُبقي الترقيم.
+ * و`plain` يُسقط الترقيم كلَّه، فلا يصلح لبوّابةٍ تحكم على مطلعٍ أو خِتام:
+ * «قال:» بنقطتيها، و«...» و«..» علامتَي قطع.
+ */
+export const undiacritic = (text) => String(text).replace(DIACRITICS, '');
+
 export function loose(word) {
   const out = word
     .replace(/[إأآٱ]/g, 'ا')
