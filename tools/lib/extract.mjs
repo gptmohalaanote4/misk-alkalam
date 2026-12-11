@@ -1022,6 +1022,23 @@ export const tidyStrayQuote = (s) =>
 const quoteUnclosed = (s) => ((tidyStrayQuote(s).match(/"/g) ?? []).length % 2) === 1;
 
 /**
+ * إشارةٌ إلى معهودٍ **ليس في الفقرة**: «لقد تأملت **هذه الآية** طويلًا» ولا
+ * آيةَ فيها، و«لنقرأ **هذه القصة** حتى نتعرف على الإجابة» والقصةُ بعدها.
+ * نظيرُ بوّابة «الإحالة على خبرٍ سابق» في آليّة التراجم: الإشعارُ يصل وحده،
+ * فلا معهودَ لإشارته.
+ *
+ * ويُشترط **خلوُّ الفقرة من آية**، لأن ما ساق الآيةَ ثم عقّب عليها بـ«هذه
+ * الآية» تامٌّ بنفسه.
+ *
+ * وخمسٌ في المجاميع، أربعٌ منها مقطوعةٌ بيّنةُ القطع. والخامسةُ خبرٌ يُقرأ
+ * وحده («أرجو الله أن يُعطيني ما سألتُه في **هذه الأبيات**») — وإسقاطُها
+ * مقصودٌ معلوم: الأبياتُ ليست معه فالإشارةُ معلَّقة.
+ */
+const DANGLING_REF =
+  /(?:^|\s)(?:هذه|هذا|تلك|ذلك)\s+(?:الآية|الآيات|الحديث|الأبيات|البيت|القصة|الخبر|الكلمات)(?:\s|[،.؛]|$)/;
+const danglingReference = (s) => !/[{﴿]/.test(s) && DANGLING_REF.test(undiacritic(s));
+
+/**
  * هل تَرُدُّ بوّاباتُ المجموع هذه الفقرة؟ — **كلُّ** بوّاباتها لا بعضُها.
  *
  * دالّةٌ واحدة يحكم بها **الحاصدُ والمُنقِّي** معاً: ما تردُّه لا يدخل البذرة،
@@ -1039,6 +1056,7 @@ export const anthologyRejected = (s) => {
   if (!/[.؟!]$/.test(s) || anthHeading(s) || quranish(s)) return true;
   if (QUOTED_HADITH.test(s)) return true;
   if (ANTH_MARK.some((re) => re.test(s)) || anthTruncated(s) || quoteUnclosed(s)) return true;
+  if (danglingReference(s)) return true;
   if (ANTH_SAID.some((re) => re.test(undiacritic(s)))) return true;
   const bare = plain(s);
   if (DIVINE_SPEAKER.test(bare) || bareIsnad(bare) || OWN_BOOK.test(bare)) return true;
