@@ -883,7 +883,8 @@ const DIVINE_SPEAKER = /(?:^|\s)(?:قال|وقال|يقول)\s*(?:الله|تع�
  * في الدنيا أكبرُ من هذا الكتاب»، و«تدلّ فهرسةُ هذا الكتاب على أنه ثلاث مئة
  * سفر» — فلا تدخلان. والعلامةُ ضميرُ المتكلّم مضافاً إلى الكتاب أو الطبعة.
  */
-const OWN_BOOK = /(?:^|\s)(?:كتابي|طبعتي|هذه الطبعة|أضفت إلى|أبقيت ترتيب|أن يتقبله)(?:\s|$)/;
+const OWN_BOOK =
+  /(?:^|\s)(?:كتابي|طبعتي|هذه الطبعة|أضفت إلى|أبقيت ترتيب|أن يتقبله|كتبتها)(?:\s|$)/;
 
 /**
  * الحديثُ لا يُنشر مقولةً: مصدرُه الصحيحان بآليّته، وفي فضائل الأعمال.
@@ -940,6 +941,12 @@ const ANTH_SAID = [
   // «وقيل: علو الهمة: استصغارُ ما دون النهاية» تعريفٌ تامٌّ، ومجهولُ القائل
   // مقبولٌ بقرار صاحب المشروع: يُذكر الكتابُ والصفحة بلا قائل.
   /^(?:ثم\s+)?[وف]?(?:قال|قالت|قالوا|قلت|قلنا)\s*:/,
+  // «قوله: …» شرحُ عبارةٍ لا متنٌ — والشرحُ اللغويّ ردَّه صاحبُ المشروع نصّاً:
+  // «غير مناسبة أبداً». وأفلت من بوّابة الاعتراض لأنها تشترط القوسين، وهذا
+  // بلا قوسين: «قوله: "يملك الانبعاث للمقصود" أي: يستولي عليه».
+  // ولا يُعمَّم على «" أي:» في أي موضع: فقرةٌ جيّدةٌ تختم بتفسير كلمةٍ
+  // («عليكم بكل أمير مَزْلَقة» أي: بجسام الأمور) فتسقط بلا وجه.
+  /^[وف]?قوله\s*:/,
   // خطبةُ الكتاب: حمدٌ وشهادةٌ وصلاةٌ وترضٍّ. أُذِن بالإفادة من المقدّمات،
   // والخطبةُ ليست منها — ليست موقفاً ولا نقلاً. و«أما بعد» تُطابَق في المطلع
   // وحده: صياغةٌ أولى طابقتها في أي موضع فأسقطت خبراً كانت فيه **رسالةٌ**
@@ -977,16 +984,28 @@ export const tidyStrayQuote = (s) =>
     : s;
 
 /**
- * هل الفقرةُ مقطوعةٌ من سياقها أو ليست نصّاً للنشر؟
+ * هل تَرُدُّ بوّاباتُ المجموع هذه الفقرة؟ — **كلُّ** بوّاباتها لا بعضُها.
  *
- * دالّةٌ واحدة يحكم بها **الحاصدُ والمُنقِّي** معاً: ما تردُّه هنا لا يدخل
- * البذرة، وما في البذرة منه يُحذف بها — فلا يتفاوت الحكمان، ولا يرجع المحذوفُ
- * في جولةٍ تالية (فهي البوّابةُ نفسها، لا سجلٌّ يُستشار).
+ * دالّةٌ واحدة يحكم بها **الحاصدُ والمُنقِّي** معاً: ما تردُّه لا يدخل البذرة،
+ * وما في البذرة منه يُحذف بها — فلا يتفاوت الحكمان، ولا يرجع المحذوفُ في جولةٍ
+ * تالية (فهي البوّابةُ نفسها، لا سجلٌّ يُستشار كـ`rejected.json`).
+ *
+ * ولا تُترك فيها بوّابةٌ خارجاً: أوّلُ صياغةٍ أخذت بوّاباتَ المقطوع وحدها،
+ * فأبقى المُنقِّي في البذرة مقدّمةَ المؤلف عن كتابه — يردُّها الحاصدُ
+ * بـ`OWN_BOOK` ولا يراها المُنقِّي. فالدالّةُ تُجيب: «هل كان المُستخرِجُ
+ * ليَقبل هذا النص؟» لا أقلّ.
  */
-export const anthologyRejected = (s) =>
-  ANTH_MARK.some((re) => re.test(s)) ||
-  anthTruncated(s) ||
-  ANTH_SAID.some((re) => re.test(undiacritic(s)));
+export const anthologyRejected = (s) => {
+  if (!/^[ء-ي]/.test(s)) return true;
+  if (s.length < ANTH_MIN || s.length > ANTH_MAX) return true;
+  if (!/[.؟!]$/.test(s) || anthHeading(s) || quranish(s)) return true;
+  if (QUOTED_HADITH.test(s)) return true;
+  if (ANTH_MARK.some((re) => re.test(s)) || anthTruncated(s)) return true;
+  if (ANTH_SAID.some((re) => re.test(undiacritic(s)))) return true;
+  const bare = plain(s);
+  if (DIVINE_SPEAKER.test(bare) || bareIsnad(bare) || OWN_BOOK.test(bare)) return true;
+  return !isSelfContained(s, { allowConnective: true });
+};
 
 /**
  * غلافُ الاقتباس وعلاماتُ الترتيب في المطبوع.
@@ -1050,15 +1069,7 @@ export function extractAnthology(pageText, { carry = null, page = null } = {}) {
   const items = [];
   for (const u of units) {
     const s = tidyStrayQuote(stripWrappers(u.text));
-    // ما بقي بعد التجريد مبتدئاً بغير حرفٍ عربي فليس نصّاً مستقلاً.
-    if (!/^[ء-ي]/.test(s)) continue;
-    if (s.length < ANTH_MIN || s.length > ANTH_MAX) continue;
-    if (!/[.؟!]$/.test(s) || anthHeading(s) || quranish(s)) continue;
-    if (QUOTED_HADITH.test(s)) continue;
     if (anthologyRejected(s)) continue;
-    const bare = plain(s);
-    if (DIVINE_SPEAKER.test(bare) || bareIsnad(bare) || OWN_BOOK.test(bare)) continue;
-    if (!isSelfContained(s, { allowConnective: true })) continue;
     items.push({ text: s, page: u.page });
   }
   return { items, carry: nextCarry };
